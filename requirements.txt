@@ -1,0 +1,18 @@
+# Backend dependencies for the Robroy QA platform (Python 3.11+).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+aiosqlite>=0.20
+pydantic>=2.7
+pyyaml>=6.0
+cryptography>=43        # admin logins are stored encrypted
+pypdf>=5.0              # counts the pages of a downloaded PDF
+openpyxl>=3.1           # reads the client's rep sheet (.xlsx)
+python-dotenv>=1.0
+httpx>=0.27
+beautifulsoup4>=4.12
+jinja2>=3.1
+pillow>=10.0
+playwright>=1.47
+litellm>=1.50
+anthropic>=1.0          # Claude (test planning and test writing)

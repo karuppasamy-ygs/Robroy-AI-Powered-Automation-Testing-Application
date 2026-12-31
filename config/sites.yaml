@@ -1,0 +1,229 @@
+# Site registry for the Robroy QA platform: the 9 maintained sites (Permacote is excluded).
+#
+# Per site:
+#   aliases        Other names a tester may use for the site in a prompt.
+#   git_repo_ssh   Repository the server mirrors (read-only `git fetch`). The "git@encore:" form
+#                  is an SSH host alias from the server user's ~/.ssh/config.
+#   dev_branch     Branch deployed to the dev site.     live_branch  Branch deployed to live.
+#   dev_url / live_url   Base URLs. "" = not known yet: runs against that environment stop with
+#                  a clear "URL not configured" message instead of guessing.
+#   subsystems     What the site has. Agents only test subsystems listed here (modules have
+#                  drifted between sites, so nothing is assumed).
+#   routes         Known-good paths. "" / [] = the site does not have that feature.
+#     smoke        Pages always included in the routing sweep.
+#     catalog      Vue product catalog page.
+#     search_url   Site search URL; {term} is replaced.      search_term  A term with results.
+#     forms        Pages with a webform (form tests run on DEV only).
+#     pdf          URLs that must return a PDF (entity_print datasheets).
+#     visual       Pages compared Dev vs Live at desktop / tablet / mobile.
+#
+# Dev URLs for stahlin, plastibond, stainless, ecn-korns and rocketrack come from the existing
+# robroy-automation runner. The other URLs were found in each repo's code and confirmed by page title (2026-12-28).
+defaults:
+  admin_routes:
+    - /admin/content
+    - /admin/structure/views
+    - /admin/structure/webform
+    - /admin/reports/status
+    - /admin/reports/dblog
+    - /admin/modules
+    - /admin/people
+    - /admin/config
+
+sites:
+  plastibond:
+    name: Plasti-Bond
+    aliases: [plastibond, plasti bond]
+    git_repo_ssh: git@github.com:EncoreMultimedia/plastibond.git
+    dev_branch: d11-upgrade
+    live_branch: main            # "master" is a stale Drupal 8 line on this repo
+    dev_url: https://plastibond.s1.encoremm.com
+    live_url: https://plastibond.com
+    subsystems: [rr_catalog, quick_submittal, solr, entity_print, webform]
+    rep_brand: PB
+    routes:
+      rep_locator: /contact/sales-rep-locator
+      literature: /resources/literature
+      gated_video: /videos/etl-verified-aluminum-conduit
+      search_result: ".search-result-item h3 a"
+      product_search: /products?search=conduit
+      smoke: [/, /products, /resources/literature, /contact/sales-rep-locator]
+      catalog: /products
+      search_url: /search/{term}
+      search_term: conduit
+      forms: [/contact]
+      pdf: []
+      visual: [/, /products, /resources/literature]
+
+  stainless:
+    name: Robroy Stainless
+    aliases: [stainless]
+    git_repo_ssh: git@github.com:EncoreMultimedia/robroy-stainless-d8.git
+    dev_branch: d11-upgrade
+    live_branch: main
+    dev_url: https://robroystainless.s1.encoremm.com
+    live_url: https://robroystainless.com
+    subsystems: [rr_catalog, quick_submittal, solr, entity_print, webform]
+    rep_brand: RS
+    routes:
+      rep_locator: /rep-finder
+      literature: /literature
+      gated_video: /videos
+      search_result: "#block-main-content h3 a"
+      product_search: /products?search=conduit
+      smoke: [/, /products, /quick-submittal, /literature, /rep-finder, /videos]
+      catalog: /products
+      search_url: /content-search?keys={term}
+      search_term: conduit
+      forms: [/contact]
+      pdf: []
+      visual: [/, /products, /literature]
+
+  ecn-korns:
+    name: ECN Korns
+    aliases: [ecn, korns]
+    git_repo_ssh: git@github.com:EncoreMultimedia/ECN-Korns.git
+    dev_branch: d11-upgrade
+    live_branch: master
+    dev_url: https://ecnkorns.s1.encoremm.com
+    live_url: https://ecnkorns.com
+    subsystems: [rr_catalog, quick_submittal, solr, entity_print, webform]
+    rep_brand: ECN
+    routes:
+      rep_locator: /sales-rep-locator
+      literature: /literature
+      product_search: /products?search=elbow
+      smoke: [/, /products, /literature, /sales-rep-locator]
+      catalog: /products
+      search_url: ""             # no site-wide search on Korns (product search only)
+      search_term: elbow
+      forms: [/contact]
+      pdf: []
+      visual: [/, /products, /literature]
+
+  rocketrack:
+    name: Rocket Rack
+    aliases: [rocketrack]
+    git_repo_ssh: git@encore:EncoreMultimedia/rocketrack-drupal.git
+    dev_branch: d11-upgrade
+    live_branch: main
+    dev_url: https://rocket-rack.s1.encoremm.com
+    live_url: https://rocket-rack.com
+    subsystems: [rr_catalog, quick_submittal, solr, entity_print, webform, revits, rep_locator]
+    rep_brand: RR
+    routes:
+      rep_locator: /rep-finder
+      literature: /literature
+      gated_video: /resources/videos
+      search_result: "#block-rocket-rack-content h3 a"
+      product_search: /products?search=clamp
+      smoke: [/, /products, /literature, /rep-finder, /download-revit-files]
+      catalog: /products
+      search_url: /content-search?keys={term}
+      search_term: rack
+      forms: [/contact]
+      pdf: []
+      revit: /download-revit-files
+      visual: [/, /products, /literature]
+
+  stahlin:
+    name: Stahlin
+    git_repo_ssh: git@github.com:EncoreMultimedia/robroy-stahlin.git
+    dev_branch: d11-upgrade
+    live_branch: master
+    dev_url: https://stahlin.s1.encoremm.com
+    live_url: https://stahlin.com
+    subsystems: [rr_catalog, quick_submittal, solr, robroy_3d_cad, img_annotator, webform]
+    rep_brand: ST
+    routes:
+      rep_locator: /rep-locator
+      advisor_locator: /contact/contact-advisor
+      literature: /literature
+      search_result: "#block-robroy-content h3 a"
+      product_search: /products?keys=J1210
+      smoke: [/, /products, /literature, /rep-locator, /contact/contact-advisor,
+              /products/classic-series-stainless-steel-cover-screws-o-rings-2-pack]
+      catalog: /products
+      search_url: /content-search?keys={term}
+      search_term: enclosure
+      forms: [/contact]
+      pdf: []
+      pdf_link: "a[href*='/download/product/pdf/']"
+      cad_product: /products/classic-series-stainless-steel-cover-screws-o-rings-2-pack
+      visual: [/, /products, /literature]
+
+  attabox:
+    name: AttaBox
+    aliases: [atta box]
+    git_repo_ssh: git@encore:EncoreMultimedia/robroy-attabox.git
+    dev_branch: d11-upgrade
+    live_branch: master
+    dev_url: https://attabox.s1.encoremm.com
+    live_url: https://attabox.com
+    subsystems: []        # both environments serve a one-page landing site (checked 2026-12-28)
+    routes:
+      smoke: [/]
+      catalog: ""
+      search_url: ""
+      search_term: ""
+      forms: []
+      pdf: []
+      visual: [/]
+
+  corporate:
+    name: Robroy
+    aliases: [corporate, robroy.com, robroy corporate]
+    git_repo_ssh: git@encore:EncoreMultimedia/Robroy-Corporate.git
+    dev_branch: d11-upgrade
+    live_branch: master
+    dev_url: https://robroy.s1.encoremm.com
+    live_url: https://robroy.com
+    subsystems: [download_literature, registration_gateway, webform]
+    routes:
+      smoke: [/, /about, /news, /careers, /contact, /literature]
+      catalog: ""
+      search_url: ""
+      search_term: ""
+      forms: [/literature]
+      pdf: []
+      visual: [/, /about, /contact]
+
+  loyalty:
+    name: Robroy Rewards
+    aliases: [rewards, loyalty, robroy loyalty, appreciation]
+    git_repo_ssh: git@github.com:EncoreMultimedia/robroy-appreciation.git
+    dev_branch: d11-upgrade
+    live_branch: master
+    dev_url: https://robroyrewards.s1.encoremm.com
+    live_url: https://robroyrewards.com
+    subsystems: [rewards_system]
+    expected_status: {/: 403}    # members-only site: visitors must log in
+    routes:
+      smoke: [/, /user/password]
+      catalog: ""
+      search_url: ""
+      search_term: ""
+      forms: []
+      pdf: []
+      visual: [/user/login]
+      gift: /sendagift
+      gift_brand: Robroy
+      gift_office_ok: false      # every gift also emails the office (marketing@robroy.com): only true after the client agreed
+
+  corrosion:
+    name: Corrosion College
+    aliases: [corrosion]
+    git_repo_ssh: git@encore:EncoreMultimedia/Corrosion-College.git
+    dev_branch: d11-upgrade
+    live_branch: master
+    dev_url: https://corrosioncollege.s1.encoremm.com
+    live_url: https://corrosioncollege.com
+    subsystems: [cc_admin, webform]
+    routes:
+      smoke: [/, /about, /enrollment, /re-certification, /contact, /resources/white-papers]
+      catalog: ""
+      search_url: ""
+      search_term: ""
+      forms: [/contact]
+      pdf: []
+      visual: [/, /enrollment, /contact]

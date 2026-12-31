@@ -1,0 +1,264 @@
+# Shared Robroy QA workflow playbooks (applies across ALL 9 Robroy sites).
+# Each workflow describes what the feature does, which sites/subsystems support it,
+# whether a saved Dev login is needed, which routes to start from, and plain-English
+# step guidance for AI agents so tests follow the REAL site flow instead of guessing.
+
+workflows:
+  - id: send_a_gift
+    title: Send a gift and claim it (Robroy Rewards)
+    triggers: 'send\W?a\W?gift|\bgifts?\b|magic\W?links?|appreciations?\b|\brewards?\W+(portal|flow|form|links?|emails?|claims?|process)\b'
+    subsystems: [rewards_system]
+    route_keys: [gift]
+    dev_only_submit: true
+    requires_login: true
+    expects_download: false
+    summary: >
+      Members-only site, no public pages. Staff log in and fill /sendagift (sender, brand, reason, customer). The site emails the
+      customer a private link /appreciations/<uuid>. The customer needs no login: chooses ONE product of that brand, checks out,
+      fills the shipping form and sees /reward/<uuid>/status. The link then works no more and the stock is one lower.
+      Every gift and every claim also emails the office of the client.
+    steps_guide:
+      - "Without a login /sendagift must ask for a password, and / answers 403. Both are correct."
+      - "With the Dev login open /sendagift. Form: '#rewards-rewards-form'. 'Mail Preview' shows the email and sends nothing."
+      - "Never send the form in a generated test: it emails the client. The fixed 'Gifts & rewards' tests do it when it is allowed."
+      - "/appreciations/<unknown uuid> must show no products."
+
+  - id: quick_submittal            # must stay above catalog_pdf_download
+    title: Quick Submittal
+    triggers: 'quick[\s-]*submit+[ae]l'
+    replaces: [catalog_pdf_download]   # a different feature: no login, no product list
+    subsystems: [quick_submittal]
+    dev_only_submit: true
+    requires_login: false
+    expects_download: true
+    live_policy: "Fill fields and select products up to the final Submit button on Live, verify form validity, and NEVER click Submit or trigger email."
+    negative_checks:
+      - "Clicking Create with no product ticked is refused."
+      - "Empty and invalid email addresses ('tester-not-an-email') are refused on the short form."
+      - "Missing required fields on the cover form are refused."
+    summary: >
+      A visitor (no login) opens /quick-submittal, chooses a product family, ticks products and clicks "Create" (asks only
+      for an email address) or "Create with Cover" (asks for name, email and project). The site saves the request, creates one
+      combined PDF, shows the confirmation page with "Download Submittal PDF", and emails the office and the visitor.
+    steps_guide:
+      - "Open /quick-submittal and click one of the product family links actually shown on that page (never guess a family URL like /quick-submittal/food-grade — families differ per site, e.g., Plasti-Bond uses /quick-submittal/traditional, /quick-submittal/hygienic, /quick-submittal/aluminum)."
+      - "Tick a product: '#submittal-form input[type=checkbox]'."
+      - "Click '#submit' (Create) or '#submit_cover' (Create with Cover). Without a ticked product a message must appear."
+      - "Short form: '#quick-submittal-form-plain form'. Cover form: '#quick-submittal-form-cover form'."
+      - "Dev only: send it, wait for 'RFQ/Submittal Confirmation', then download the PDF."
+
+  - id: catalog_pdf_download
+    title: Product Catalog PDF / Quick Submittal Download Flow
+    triggers: '(catalog|product|submit+al).{0,40}(pdf|download|cover|quick)|pdf.{0,30}(download|catalog|submit+al)|quick\s*submit+al|manage\s*products?'
+    subsystems: [rr_catalog, entity_print]
+    route_keys: [catalog]
+    dev_only_submit: true
+    requires_login: true
+    expects_download: true
+    dev_only_note: "Tested on Dev only — not compared with Live."
+    live_policy: "Do not log in or submit on Live. Mark as Dev-only and add a note that it was not compared with Live."
+    negative_checks:
+      - "Empty Project Information submission is refused."
+      - "A negative quantity ('-5') is rejected."
+      - "Invalid email format (where an email input is editable) is rejected."
+    summary: >
+      End-to-end authenticated 3-step MyCatalog PDF / RFQ / Submittal download flow:
+      1) Add to MyCatalog (/products): click the '+' button on a random product row.
+      2) Manage MyCatalog: review selected items and quantity.
+      3) Build RFQ/Submittal (/catalog/complete-document): fill all required Project Information
+         fields with QA test data, check 'Request for Quote', 'Submittal Guide Product Sheets',
+         and all Optional Add-Ons checkboxes, then click Submit (direct PDF download) and verify
+         every downloaded file is a real non-empty PDF.
+    steps_guide:
+      - Log in to the Dev site with the saved account before opening /products.
+      - "Step 1 (Add to MyCatalog): Open /products and click a random NOT-YET-ADDED product '+' icon link using click_random with selector 'tbody tr.catalog-table-row .catalog-flag-link a:not(.added)' (note: it is an SVG <a> link, NOT a <button>; the same icon in the table head adds ALL products, never click that one)."
+      - "Step 2 (Manage MyCatalog): Click the step tab 'a.my-catalog-nav--link:has-text(\"Manage MyCatalog\")' and fill quantity input 'input.catalog--quantity-field' (e.g. '2')."
+      - "Step 3 (Build RFQ/Submittal): Navigate to /catalog/complete-document (or click 'a.my-catalog-nav--link:has-text(\"Build RFQ\")')."
+      - "Fill ALL required Project Information fields using QA test data: input[name='name']='test-project', input[name='field_project_end_user']='test-end-user', select[name='field_project_type']='Budget', input[name='field_project_number']='12345', input[name='field_specification_area']='test-area', input[name='field_project_address_1']='test-address-123', input[name='field_project_city']='test-city', select[name='field_project_state']='Texas', input[name='field_project_zipcode']='75601'."
+      - "Check BOTH Document Options ('Request for Quote' AND 'Submittal Guide Product Sheets') and ALL Optional Add-Ons checkboxes shown on the page."
+      - "Click Submit ('input[type=\"submit\"]:is(.document-submit, .btn-primary)'), wait for the 'RFQ/Submittal Confirmation' page, then click the 'Download Submittal PDF' button using click_and_download (expect_pdf=true) to verify the real PDF downloads."
+      - Capture screenshots of Step 1 (/products), Step 2 (Manage MyCatalog), Step 3 (/catalog/complete-document filled with both options + add-ons checked), and the final state after download.
+      - Do NOT test /literature or Revit downloads when running this specific workflow.
+
+  - id: revit_download
+    title: Revit Files Download Flow
+    triggers: '\brevits?\b|download[- ]revit'
+    subsystems: [revits]
+    route_keys: [revit]
+    dev_only_submit: true
+    requires_login: false
+    expects_download: true
+    live_policy: "Select files and fill email up to the final Submit button on Live, verify form validity, and NEVER click Submit or trigger email."
+    negative_checks:
+      - "Submitting with an invalid email address ('tester-not-an-email') is refused."
+      - "Submitting with no files selected is refused."
+    summary: >
+      Open the Revit download page, select Revit file(s), test invalid email validation,
+      and verify the download/request form behavior (never bypass CAPTCHA if present).
+    steps_guide:
+      - Open /download-revit-files and wait for checkboxes (input[name='node[]']).
+      - Select one or more random Revit items.
+      - Click the download button to open the email/request form.
+      - Test negative validation with 'tester-not-an-email'.
+      - If no CAPTCHA is present and on Dev, test with dds@encoretma.com and verify download/confirmation.
+
+  - id: cad_request
+    title: 3D CAD Request Flow
+    triggers: '3d\s*cad|\bcad\b|drawing request'
+    subsystems: [robroy_3d_cad]
+    route_keys: [cad_product]
+    dev_only_submit: true
+    requires_login: false
+    expects_download: false
+    live_policy: "Open the CAD form and fill fields up to the final Submit button on Live, verify validity, and NEVER click Submit or trigger email."
+    negative_checks:
+      - "Empty required fields are refused."
+      - "Invalid email format ('tester-not-an-email') is refused."
+    summary: >
+      Open a CAD-enabled product page, open the 3D CAD request modal/form, verify required-field
+      validation, and test positive submission on Dev (skipping submission if CAPTCHA is present).
+    steps_guide:
+      - Open the CAD product page from the site routes.
+      - Click the 3D CAD drawing request button/tab to reveal the form.
+      - Verify empty/invalid submission is refused (assert_validation expect_valid=false).
+      - Check whether a CAPTCHA protects the form before attempting submission on Dev.
+
+  - id: rep_locator
+    title: Sales Rep Locator Flow
+    triggers: 'rep\s*(locator|finder)|sales\s*rep|zip\s*code.*rep'
+    subsystems: [rep_locator]
+    route_keys: [rep_locator]
+    dev_only_submit: false
+    requires_login: false
+    expects_download: false
+    live_policy: "Safe to run anonymously on both Dev and Live (read-only search)."
+    negative_checks:
+      - "Alphabetic characters in zip code field ('test') do not return misleading rep cards."
+    summary: >
+      Open the rep locator page, search by state/county and zip code, verify returned rep details
+      and phone/email links match expected values.
+    steps_guide:
+      - Open the site's rep_locator route.
+      - "Fields: '#locator-country' (choose 'USA' first when it is shown; state, county and zip code appear after it), '#locator-state' (value 'FL'), '#locator-county', '#locator-zip'. Always use '#locator-zip' for a zip code: the county box looks the same. The search runs while typing: there is no search button, and pressing Enter reloads the page."
+      - "Results: '#locator-results .rep' (one per rep), a message without reps: '#locator-results .status'. '#form-reset' starts again. Wait 3 seconds after each change."
+      - Select a state and county (exact match) and confirm matching sales rep card(s) appear.
+      - Test a zip code search and verify results appear without cross-state pollution.
+      - Verify phone (tel:) and email (mailto:) links are properly formatted.
+
+  - id: product_search
+    title: Product Search (Solr)
+    triggers: 'product\s*search|\bsolr\b|product\s*(list|order|sort|facet|padding|spacing)'
+    subsystems: [rr_catalog, solr]
+    route_keys: [catalog, product_search]
+    dev_only_submit: false
+    requires_login: false
+    expects_download: false
+    live_policy: "Safe to compare anonymously on both Dev and Live (read-only)."
+    negative_checks:
+      - "Unknown search term ('test-zzqnoresult') returns zero product rows (`tbody tr.catalog-table-row`, NOT bare `tr.catalog-table-row` which includes the header row) cleanly without crashing."
+      - "Searching from page 2+ resets pagination back to page 1 so existing products are still found."
+      - "Unknown product URL returns HTTP 404 (not a 500 error)."
+    summary: >
+      Verify the Solr-backed /products catalog: product listing order matches Dev vs Live,
+      left-side facet padding/spacing matches Dev vs Live, filters narrow results and Reset
+      restores them, and keyword search returns matching products.
+    steps_guide:
+      - "Open /products on both Dev and Live (no login needed) and compare the top product listing order."
+      - "Compare left-side facet container and bucket padding/spacing between Dev and Live."
+      - "Select a left-side facet filter, confirm count decreases, then click Reset and confirm full count returns."
+      - "Type a known term and an unknown term ('test-zzqnoresult') into #product-search."
+
+  - id: site_search
+    title: Site-Wide Search
+    triggers: 'site[- ]?wide\s*search|global\s*search|content[- ]?search'
+    subsystems: [solr]
+    route_keys: [search_url]
+    dev_only_submit: false
+    requires_login: false
+    expects_download: false
+    live_policy: "Safe to compare anonymously on both Dev and Live (read-only)."
+    negative_checks:
+      - "Nonsense search term ('test-zzqxnoresult') renders gracefully with no crash."
+    summary: >
+      Verify the site-wide search page returns relevant results for a known keyword,
+      opens a search result cleanly, and handles nonsense terms gracefully.
+    steps_guide:
+      - "Open the site's search_url with search_term and confirm results render."
+      - "Click the first search result link and confirm HTTP 200 without Drupal errors."
+      - "Search a nonsense term ('test-zzqxnoresult') and verify graceful empty state."
+
+  - id: advisor_locator
+    title: Advisor Locator
+    triggers: 'advisors?\b'
+    route_keys: [advisor_locator]
+    summary: Open the advisor locator, choose a state and check that advisors are listed.
+    steps_guide:
+      - Open the site's advisor_locator page and choose a state in '#advisor-state'.
+      - Advisors appear in '#locator-results .rep'.
+
+  - id: gated_video
+    title: Locked Video Form
+    triggers: '(locked|gated)\W+(\w+\W+)?videos?|gated.?access|unlock\w*\W+(\w+\W+)?videos?'
+    route_keys: [gated_video]
+    dev_only_submit: true
+    live_policy: "Fill fields up to the final Submit button on Live, verify validity, and NEVER click Submit or trigger email."
+    negative_checks:
+      - "Empty required fields are refused."
+      - "Invalid email format ('tester-not-an-email') is refused."
+    summary: Open a locked video, fill in the form and check that it accepts correct data and refuses empty data.
+    steps_guide:
+      - Click the lock ('a.gated-access-trigger') unless the form is already on the page.
+      - Fill in the form with QA test data. Never send it when it shows a CAPTCHA.
+
+  - id: literature_download
+    title: Literature & Resource Download Flow
+    triggers: 'literature|brochure|white\s*paper|resource.*download'
+    subsystems: [download_literature]
+    route_keys: [literature, forms, smoke]
+    dev_only_submit: true
+    requires_login: false
+    expects_download: true
+    live_policy: "Verify listing and download links (read-only) on Live; if gated, fill up to before Submit without submitting."
+    negative_checks:
+      - "Missing/broken PDF links are flagged."
+      - "If gated, empty required fields and invalid email ('tester-not-an-email') are refused."
+    summary: >
+      Open the literature/resources page, verify literature items and PDF downloads (or gated request
+      form validation if downloads require registration).
+    steps_guide:
+      - Open /literature (or /resources/literature).
+      - Check that literature cards/rows load without errors.
+      - Verify PDF links with assert_pdf_link or click_and_download, and test gated form validation if present.
+
+  - id: recertification
+    title: Corrosion College Recertification Flow
+    triggers: 're[- ]?certif(y|ication)'
+    subsystems: [cc_admin]
+    route_keys: [smoke]
+    dev_only_submit: true
+    requires_login: false
+    expects_download: false
+    summary: >
+      Open /re-certification, inspect form fields/steps, verify required-field and email validation,
+      and test valid submission flow on Dev with QA test data (never bypass CAPTCHA).
+    steps_guide:
+      - Open /re-certification and verify the page, heading, and form/actions render properly.
+      - Test negative validation (empty required fields, invalid email 'tester-not-an-email').
+      - On Dev (if no CAPTCHA), fill required fields with QA test data ('test*', 'dds@encoretma.com') and verify confirmation/next step.
+      - Take screenshots of each stage.
+
+  - id: enrollment
+    title: Corrosion College Enrollment Flow
+    triggers: 'enroll(ment|ing)?|register.*course|course.*sign\s*up'
+    subsystems: [cc_admin]
+    route_keys: [smoke]
+    dev_only_submit: true
+    requires_login: false
+    expects_download: false
+    summary: >
+      Open /enrollment, inspect course options and enrollment form, verify validation rules,
+      and test safe submission flow on Dev with QA test data.
+    steps_guide:
+      - Open /enrollment and verify course/session listings and enrollment controls load.
+      - Verify required fields and email format validation.
+      - On Dev (if no CAPTCHA), test valid flow with QA test data and capture confirmation screenshot.
